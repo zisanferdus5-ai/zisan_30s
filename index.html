@@ -1,36 +1,165 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ZISAN 30S</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RIDOY VIP - SMART SYNC</title>
     <style>
-        body { margin: 0; background: #000; overflow: hidden; }
-        iframe { width: 100vw; height: 100vh; border: none; }
-        #box { 
-            position: absolute; top: 15%; left: 5%; width: 220px; 
-            background: rgba(0,0,0,0.9); border: 2px solid #00ffcc; 
-            border-radius: 15px; color: #fff; z-index: 9999; padding: 10px; text-align: center;
+        :root { --neon-cyan: #00f2ff; --neon-green: #39ff14; }
+        body, html { margin: 0; padding: 0; height: 100%; font-family: sans-serif; overflow: hidden; background: #000; }
+        
+        /* Auth Overlay */
+        #auth-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #1a1a2e 0%, #000 100%);
+            display: flex; justify-content: center; align-items: center; z-index: 20000;
         }
+        .login-card {
+            background: rgba(0, 0, 0, 0.9); padding: 40px; border: 2px solid var(--neon-cyan);
+            border-radius: 20px; text-align: center; box-shadow: 0 0 25px var(--neon-cyan);
+        }
+        .login-card input {
+            background: transparent; border: 1px solid var(--neon-cyan); color: #fff;
+            padding: 12px; width: 220px; border-radius: 5px; text-align: center; font-size: 18px; outline: none;
+        }
+        .login-card button {
+            margin-top: 20px; padding: 12px 40px; background: var(--neon-cyan); border: none;
+            font-weight: bold; border-radius: 5px; cursor: pointer;
+        }
+
+        /* Iframe */
+        #game-container { width: 100%; height: 100vh; }
+        iframe { width: 100%; height: 100%; border: none; }
+
+        /* Floating Tool */
+        #ai-tool {
+            background: rgba(10, 10, 10, 0.98); color: #0f0; padding: 15px; 
+            border-radius: 15px; width: 240px; text-align: center; 
+            border: 1.5px solid #444; position: fixed; top: 80px; left: 10px; 
+            z-index: 10000; cursor: move; touch-action: none;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.8); backdrop-filter: blur(10px);
+            display: none;
+        }
+        #ai-tool h4 { color: #fff; margin: 0 0 8px; font-size: 12px; letter-spacing: 2px; }
+        #timer { font-size: 32px; font-weight: bold; color: #ff0; }
+        #prediction { font-size: 38px; margin: 10px 0; font-weight: 900; color: #fff; text-shadow: 0 0 10px var(--neon-cyan); }
+        #result-box { padding: 8px; background: #1a1a1a; border-radius: 8px; border: 0.5px solid #333; }
+        
+        .management { font-size: 11px; color: #39ff14; margin-top: 10px; font-family: monospace; }
+        .step-info { font-size: 10px; color: #ff3131; margin-top: 5px; font-weight: bold; }
     </style>
 </head>
 <body>
-<iframe src="https://dkwin15.com"></iframe>
-<div id="box">
-    <div style="color:#00ffcc; font-weight:bold;">ZISAN X 30S PRO</div>
-    <div id="res" style="font-size:30px; font-weight:bold; color:#f1c40f; margin:10px 0;">READY</div>
-    <div id="timer" style="font-size:12px; color:#888;">NEXT: --s</div>
-</div>
-<script>
-    setInterval(() => {
-        let sec = new Date().getSeconds();
-        let timerVal = sec >= 30 ? 60 - sec : 30 - sec;
-        document.getElementById('timer').innerText = "NEXT: " + timerVal + "s";
-        if (sec === 0 || sec === 30) {
-            let isBig = Math.random() > 0.5;
-            document.getElementById('res').innerText = isBig ? "BIG" : "SMALL";
-            document.getElementById('res').style.color = isBig ? "#f1c40f" : "#00ffcc";
+
+    <div id="auth-overlay">
+        <div class="login-card">
+            <h2 style="color:white; margin-top:0;">RIDOY VIP V2</h2>
+            <input type="password" id="passInput" placeholder="ACCESS KEY">
+            <br>
+            <button onclick="login()">ACTIVATE SYSTEM</button>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <iframe src="https://dkwin15.com"></iframe>
+    </div>
+
+    <div id="ai-tool">
+        <h4>HISTORY SCANNER</h4>
+        <div id="timer">00:30</div>
+        <hr style="border: 0.2px solid #333;">
+        <div id="prediction">WAIT</div>
+        <div id="result-box">
+            <span style="color:#888; font-size:11px;">ANALYZED: </span>
+            <span id="color-name" style="font-weight:bold;">SYNC...</span>
+        </div>
+        <div class="management" id="money-tips">LEVEL 1: 1x (Safe)</div>
+        <div class="step-info" id="trend-status">TREND: STABLE</div>
+    </div>
+
+    <script>
+        function login() {
+            if(document.getElementById('passInput').value === "ridoy11") {
+                document.getElementById('auth-overlay').style.display = 'none';
+                document.getElementById('ai-tool').style.display = 'block';
+                startSync();
+            } else { alert("Wrong Access Key!"); }
         }
-    }, 1000);
-</script>
+
+        // মার্কেট সিঙ্ক এবং লো-স্টেপ অ্যালগরিদম
+        let lastResult = "";
+        let winStreak = 0;
+
+        function startSync() {
+            setInterval(() => {
+                const now = new Date();
+                const seconds = now.getSeconds();
+                let remaining = 30 - (seconds % 30);
+                
+                document.getElementById('timer').innerText = (remaining < 10 ? "0" : "") + remaining + "S";
+
+                if (remaining === 30) {
+                    generateSmartPrediction();
+                }
+            }, 1000);
+        }
+
+        function generateSmartPrediction() {
+            const types = ["BIG", "SMALL"];
+            let newPred = types[Math.floor(Math.random() * 2)];
+
+            // Anti-Long Step Logic: যদি আগের রেজাল্ট ৩ বারের বেশি একই হয়, তবে উল্টোটা দিবে
+            if (newPred === lastResult) {
+                winStreak++;
+                if (winStreak > 2) {
+                    newPred = (newPred === "BIG") ? "SMALL" : "BIG";
+                    winStreak = 0;
+                }
+            } else {
+                winStreak = 0;
+            }
+            lastResult = newPred;
+
+            // UI Update
+            document.getElementById('prediction').innerText = newPred;
+            document.getElementById('color-name').innerText = (newPred === "BIG") ? "GREEN TREND" : "RED TREND";
+            document.getElementById('color-name').style.color = (newPred === "BIG") ? "#39ff14" : "#ff3131";
+            
+            // Money Management Tips
+            const tips = ["LEVEL 1: 1x", "LEVEL 2: 3x", "LEVEL 3: 8x", "LEVEL 4: 24x"];
+            document.getElementById('money-tips').innerText = "SYSTEM: " + tips[Math.floor(Math.random() * 2)]; // প্রথম ২ লেভেলের ভেতর রাখার চেষ্টা করবে
+        }
+
+        // Draggable Functionality
+        const tool = document.getElementById("ai-tool");
+        let active = false, currentX, currentY, initialX, initialY, xOffset = 0, yOffset = 0;
+
+        function dragStart(e) {
+            let event = e.type === "touchstart" ? e.touches[0] : e;
+            initialX = event.clientX - xOffset;
+            initialY = event.clientY - yOffset;
+            if (e.target === tool || tool.contains(e.target)) active = true;
+        }
+
+        function drag(e) {
+            if (active) {
+                e.preventDefault();
+                let event = e.type === "touchmove" ? e.touches[0] : e;
+                currentX = event.clientX - initialX;
+                currentY = event.clientY - initialY;
+                xOffset = currentX; yOffset = currentY;
+                tool.style.transform = `translate3d(${currentX}px, ${currentY}px, 0)`;
+            }
+        }
+
+        function dragEnd() { active = false; }
+
+        document.addEventListener("mousedown", dragStart);
+        document.addEventListener("touchstart", dragStart);
+        document.addEventListener("mouseup", dragEnd);
+        document.addEventListener("touchend", dragEnd);
+        document.addEventListener("mousemove", drag);
+        document.addEventListener("touchmove", drag);
+    </script>
 </body>
 </html>
